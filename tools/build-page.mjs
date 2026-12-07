@@ -41,6 +41,7 @@ const css = await readFile(join(root, 'tools', 'page-parts', 'style.css'), 'utf8
 
 const REPO = 'https://github.com/savez/nonAbbocco';
 const COFFEE = 'https://buymeacoffee.com/goeokwihgz';
+const SPONSOR = 'https://github.com/sponsors/savez';
 // La newsletter dell'autore: stesso banner, prima del sostegno, in tutte e tre
 // le landing (nonAbbocco, bacco, fidality-card).
 const SUBSTACK = 'https://smzstudio.substack.com';
@@ -655,6 +656,7 @@ ${ruleCatalogue}
           </p>
         </div>
         <a class="btn btn--coffee" href="${COFFEE}" rel="noopener">${ICON_COFFEE} Offrimi un caffè</a>
+        <a class="btn btn--coffee" href="${SPONSOR}" rel="noopener">Sponsor su GitHub</a>
       </div>
     </div>
   </div>
@@ -690,6 +692,7 @@ ${ruleCatalogue}
         <h4>Sostieni</h4>
         <ul>
           <li><a href="${COFFEE}" rel="noopener">Offrimi un caffè</a></li>
+          <li><a href="${SPONSOR}" rel="noopener">Sponsor su GitHub</a></li>
           <li><a href="${REPO}/stargazers">Metti una stella</a></li>
           <li><a href="${REPO}/blob/main/SECURITY.md">Segnala una vulnerabilità</a></li>
           <li><a href="${REPO}/blob/main/LICENSE">Licenza MIT</a></li>
