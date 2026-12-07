@@ -8,6 +8,8 @@
   <img src="https://img.shields.io/badge/Manifest-V3-4f46e5" alt="Manifest V3">
   <img src="https://img.shields.io/badge/browser-Chrome%20%7C%20Firefox-f43f5e" alt="Chrome e Firefox">
   <img src="https://img.shields.io/badge/telemetria-nessuna-34d399" alt="Nessuna telemetria">
+  <a href="https://github.com/sponsors/savez"><img alt="Sponsor" src="https://img.shields.io/badge/Sponsor-%E2%9D%A4-EA4AAA?logo=githubsponsors&logoColor=white"></a>
+  <a href="https://buymeacoffee.com/goeokwihgz"><img alt="Offrimi una birra" src="https://img.shields.io/badge/Offrimi%20una%20birra-FFDD00?logo=buymeacoffee&logoColor=black"></a>
 </p>
 
 Il phishing non ti frega perché sei distratto: ti frega perché l'indirizzo *sembra* giusto.
