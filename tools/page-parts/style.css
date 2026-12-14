@@ -140,6 +140,10 @@ a { color: inherit; }
 .topnav a:hover { color: var(--ink); background: var(--paper-sunk); }
 .topnav a.topnav__cta { margin-left: .35rem; background: var(--ink); color: var(--paper); font-weight: 700; padding-inline: .85rem; }
 .topnav a.topnav__cta:hover { background: var(--ink); color: var(--paper); }
+.topnav .lang { display: inline-flex; margin-left: .35rem; border: 1px solid var(--rule); border-radius: 3px; overflow: hidden; }
+.topnav .lang a { padding: .3rem .5rem; border-radius: 0; font-family: var(--mono); font-size: .74rem; font-weight: 600; }
+.topnav .lang a[aria-current="true"],
+.topnav .lang a[aria-current="true"]:hover { background: var(--ink); color: var(--paper); }
 .topnav .is-hidden-sm { display: none; }
 @media (min-width: 720px) { .topnav .is-hidden-sm { display: inline-block; } }
 

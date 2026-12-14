@@ -1,0 +1,1807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NonAbbocco — the address looks right. It isn't.</title>
+<meta name="description" content="Open source Chrome and Firefox extension that takes apart the address of every page, assigns a 1-to-5 risk ranking and blocks phishing before you type your credentials. Local analysis, no telemetry.">
+<meta property="og:title" content="NonAbbocco — anti-phishing defense with a 1-5 ranking">
+<meta property="og:description" content="The address looks right. It isn't. Chrome and Firefox extension, local analysis, open source.">
+<meta property="og:image" content="../assets/banner.svg">
+<meta name="author" content="savez (https://github.com/savez)">
+<link rel="author" href="https://github.com/savez">
+<link rel="alternate" hreflang="it" href="https://nonabbocco.smzstudio.it/">
+<link rel="alternate" hreflang="en" href="https://nonabbocco.smzstudio.it/en/">
+<link rel="alternate" hreflang="x-default" href="https://nonabbocco.smzstudio.it/">
+<link rel="icon" href="../icons/icon-48.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<!-- GENERATO da tools/build-page.mjs — non modificare a mano.
+     Rigenera con: node tools/build-page.mjs -->
+<style>
+/* NonAbbocco — foglio di stile della pagina di progetto.
+ *
+ * ─── LA REGOLA CHE GOVERNA TUTTO ─────────────────────────────────────────────
+ *
+ * IL COLORE È SEGNALE, MAI DECORAZIONE.
+ *
+ * Questa pagina è quasi monocroma: carta, inchiostro, filetti. Il colore
+ * saturo compare solo in due casi, e sono mutuamente esclusivi:
+ *
+ *   1. VERDETTI — verde, ambra, arancio, rosso appaiono soltanto dove il
+ *      motore ha davvero espresso un giudizio. Su uno strumento di sicurezza
+ *      usare il rosso per arredare è disonesto: abitua l'occhio all'allarme e
+ *      lo rende invisibile quando conta.
+ *   2. VOCE DEL PROGETTO — il gradiente ambra→rosa→indaco è riservato a
+ *      quando parla NonAbbocco di sé: il marchio e il blocco di sostegno.
+ *      Mai su un verdetto.
+ *
+ * Da qui discende anche lo sfondo chiaro. Ogni strumento di sicurezza è nero;
+ * ma il mondo di riferimento qui è la barra degli indirizzi e il documento,
+ * che sono chiari — e su carta un verdetto rosso pesa molto più che su nero.
+ *
+ * ─── TIPOGRAFIA ──────────────────────────────────────────────────────────────
+ *
+ * Atkinson Hyperlegible è disegnato dal Braille Institute perché caratteri
+ * simili NON possano essere confusi fra loro. Su una pagina che parla di
+ * attacchi omografi non è una scelta estetica, è la tesi resa in caratteri.
+ * IBM Plex Mono per gli URL, per la stessa ragione: disambigua 0/O e 1/l/I.
+ */
+
+:root {
+  --paper:      #fbfbfd;
+  --paper-sunk: #f3f4f8;
+  --ink:        #10131a;
+  --graphite:   #59617340;
+  --muted:      #596173;
+  --rule:       #e2e5ee;
+  --rule-soft:  #eceef4;
+
+  /* Verdetti. Usati SOLO dove il motore ha giudicato. */
+  --clear:  #10714a;
+  --notice: #8a6410;
+  --warn:   #b4530c;
+  --flag:   #c41f36;
+  --flag-wash: #fdf2f3;
+  --clear-wash: #f0f8f4;
+
+  /* Voce del progetto. */
+  --brand-a: #f59e0b;
+  --brand-b: #f43f5e;
+  --brand-c: #4f46e5;
+
+  --sans: 'Atkinson Hyperlegible', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --measure: 62ch;
+  --gutter: clamp(1.25rem, 5vw, 4rem);
+  --maxw: 1120px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper:      #0d0f14;
+    --paper-sunk: #14171f;
+    --ink:        #eef0f6;
+    --muted:      #99a1b3;
+    --rule:       #262b36;
+    --rule-soft:  #1c212b;
+    --clear:  #4ade80;
+    --notice: #fbbf24;
+    --warn:   #fb923c;
+    --flag:   #ff6b7d;
+    --flag-wash:  #1e1216;
+    --clear-wash: #0f1a14;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 17px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: inherit; }
+
+:focus-visible {
+  outline: 2px solid var(--brand-c);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+.wrap {
+  max-width: var(--maxw);
+  margin: 0 auto;
+  padding-inline: var(--gutter);
+}
+
+/* ─── Testatina ───────────────────────────────────────────────────────────── */
+
+.topbar {
+  border-bottom: 1px solid var(--rule);
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  backdrop-filter: blur(10px);
+}
+.topbar__in {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  min-height: 62px;
+  padding-block: .5rem;
+}
+.brand { display: flex; align-items: center; gap: .6rem; text-decoration: none; }
+.brand img { width: 28px; height: 28px; display: block; }
+.brand__name { font-weight: 700; letter-spacing: -.02em; font-size: 1.02rem; }
+.topnav { display: flex; align-items: center; gap: .3rem; }
+.topnav a {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  font-size: .82rem;
+  text-decoration: none;
+  color: var(--muted);
+  padding: .4rem .55rem;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+.topnav a svg { flex: none; }
+.topnav a:hover { color: var(--ink); background: var(--paper-sunk); }
+.topnav a.topnav__cta { margin-left: .35rem; background: var(--ink); color: var(--paper); font-weight: 700; padding-inline: .85rem; }
+.topnav a.topnav__cta:hover { background: var(--ink); color: var(--paper); }
+.topnav .lang { display: inline-flex; margin-left: .35rem; border: 1px solid var(--rule); border-radius: 3px; overflow: hidden; }
+.topnav .lang a { padding: .3rem .5rem; border-radius: 0; font-family: var(--mono); font-size: .74rem; font-weight: 600; }
+.topnav .lang a[aria-current="true"],
+.topnav .lang a[aria-current="true"]:hover { background: var(--ink); color: var(--paper); }
+.topnav .is-hidden-sm { display: none; }
+@media (min-width: 720px) { .topnav .is-hidden-sm { display: inline-block; } }
+
+/* ─── Elementi ricorrenti ─────────────────────────────────────────────────── */
+
+.eyebrow {
+  font-family: var(--mono);
+  font-size: .7rem;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+section { border-top: 1px solid var(--rule); }
+section:first-of-type { border-top: 0; }
+
+.band { padding-block: clamp(3.5rem, 8vw, 6rem); }
+
+h2 {
+  font-size: clamp(1.6rem, 3.4vw, 2.3rem);
+  line-height: 1.15;
+  letter-spacing: -.028em;
+  margin: .5rem 0 .6rem;
+  font-weight: 700;
+}
+h3 { font-size: 1rem; margin: 0 0 .3rem; letter-spacing: -.01em; }
+
+.lede { color: var(--muted); max-width: var(--measure); margin: 0; }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  font: 600 .9rem/1 var(--sans);
+  text-decoration: none;
+  padding: .78rem 1.15rem;
+  border-radius: 3px;
+  border: 1px solid var(--ink);
+  transition: transform .12s ease, background .12s ease;
+}
+.btn--solid { background: var(--ink); color: var(--paper); }
+.btn--ghost { background: transparent; color: var(--ink); }
+.btn--ghost:hover { background: var(--paper-sunk); }
+.btn:active { transform: translateY(1px); }
+@media (prefers-reduced-motion: reduce) { .btn { transition: none; } }
+
+/* ─── Hero: l'anatomia di un indirizzo ────────────────────────────────────── */
+
+.hero { padding-block: clamp(3rem, 8vw, 5.5rem) clamp(3.5rem, 8vw, 6rem); }
+
+.hero__claim {
+  font-size: clamp(1.75rem, 4.6vw, 3.1rem);
+  line-height: 1.08;
+  letter-spacing: -.035em;
+  font-weight: 700;
+  margin: 1.1rem 0 0;
+  max-width: 18ch;
+}
+.hero__claim em { font-style: normal; color: var(--flag); }
+
+.hero__sub {
+  color: var(--muted);
+  max-width: 46ch;
+  margin: 1.1rem 0 0;
+}
+
+.hero__cta { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.8rem; }
+
+/* Il pezzo firma: l'URL sezionato. */
+.anatomy {
+  margin-top: clamp(2.5rem, 6vw, 4rem);
+  padding: clamp(1.5rem, 4vw, 2.5rem) clamp(1.1rem, 3vw, 2rem) clamp(1.4rem, 3vw, 2rem);
+  background: var(--paper-sunk);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  overflow-x: auto;
+}
+.anatomy__bar {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  font-family: var(--mono);
+  font-size: .68rem;
+  color: var(--muted);
+  margin-bottom: 1.4rem;
+}
+.anatomy__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--rule); }
+
+.anatomy__url {
+  display: flex;
+  align-items: flex-start;
+  font-family: var(--mono);
+  font-size: clamp(.95rem, 3.1vw, 1.9rem);
+  letter-spacing: -.02em;
+  white-space: nowrap;
+  line-height: 1.25;
+}
+
+.part { display: block; position: relative; }
+.part__text { color: var(--muted); }
+.part__brace {
+  display: block;
+  height: 7px;
+  margin-top: .5rem;
+  border: 1px solid transparent;
+  border-top: 0;
+  opacity: 0;
+  transition: opacity .5s ease;
+}
+.part__label {
+  position: absolute;
+  left: 0;
+  top: calc(100% + .45rem);
+  font-family: var(--mono);
+  font-size: .68rem;
+  letter-spacing: .02em;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity .5s ease, transform .5s ease;
+}
+
+.part--decoy .part__text { color: var(--ink); font-weight: 700; }
+.part--decoy .part__brace { border-color: var(--muted); }
+.part--decoy .part__label { color: var(--muted); }
+
+.part--real .part__text { color: var(--flag); font-weight: 700; }
+.part--real .part__brace { border-color: var(--flag); }
+.part--real .part__label { color: var(--flag); font-weight: 700; }
+
+/* La sequenza di rivelazione: prima quello che leggi, poi quello che è. */
+.anatomy.is-revealed .part--decoy .part__brace,
+.anatomy.is-revealed .part--decoy .part__label { opacity: 1; transform: none; }
+.anatomy.is-revealed .part--real .part__brace,
+.anatomy.is-revealed .part--real .part__label {
+  opacity: 1;
+  transform: none;
+  transition-delay: .55s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .part__brace, .part__label { transition: none !important; transition-delay: 0s !important; }
+}
+
+.anatomy__note {
+  margin: 2.6rem 0 0;
+  font-size: .88rem;
+  color: var(--muted);
+  max-width: 54ch;
+  white-space: normal;
+}
+.anatomy__note b { color: var(--ink); font-weight: 700; }
+
+/* ─── Le quattro domande ──────────────────────────────────────────────────── */
+
+.questions {
+  display: grid;
+  gap: 1px;
+  background: var(--rule);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  overflow: hidden;
+  margin-top: 2.2rem;
+}
+@media (min-width: 760px) { .questions { grid-template-columns: repeat(4, 1fr); } }
+.question { background: var(--paper); padding: 1.4rem 1.2rem; }
+.question__key { font-family: var(--mono); font-size: .72rem; color: var(--muted); }
+.question__ask { font-weight: 700; margin: .5rem 0 0; letter-spacing: -.015em; line-height: 1.3; }
+
+.formula {
+  margin-top: 1.6rem;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.formula__row {
+  display: grid;
+  grid-template-columns: 4.6rem 1fr;
+  gap: 1rem;
+  padding: .8rem 1.1rem;
+  border-top: 1px solid var(--rule-soft);
+  font-family: var(--mono);
+  font-size: .8rem;
+  align-items: baseline;
+}
+.formula__row:first-child { border-top: 0; }
+.formula__rank { font-weight: 600; }
+.formula__cond { color: var(--muted); }
+.formula__cond b { color: var(--ink); font-weight: 600; }
+.r1, .r2 { color: var(--clear); }
+.r3 { color: var(--notice); }
+.r4 { color: var(--warn); }
+.r5 { color: var(--flag); }
+
+.callout {
+  margin-top: 1.6rem;
+  padding: 1.15rem 1.3rem;
+  border-left: 3px solid var(--ink);
+  background: var(--paper-sunk);
+  font-size: .93rem;
+  max-width: var(--measure);
+}
+.callout p { margin: 0; }
+.callout p + p { margin-top: .7rem; }
+.callout--flag { border-left-color: var(--flag); background: var(--flag-wash); }
+
+/* ─── Simulatore ──────────────────────────────────────────────────────────── */
+
+.sim { display: grid; gap: 1.4rem; margin-top: 2.2rem; }
+@media (min-width: 940px) { .sim { grid-template-columns: 340px 1fr; align-items: start; } }
+
+.panel { border: 1px solid var(--rule); border-radius: 4px; background: var(--paper); }
+.panel__head {
+  padding: .8rem 1.1rem;
+  border-bottom: 1px solid var(--rule);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem;
+}
+.panel__body { padding: 1.1rem; }
+
+.presets { display: grid; grid-template-columns: 1fr 1fr; gap: .45rem; margin-bottom: 1.2rem; }
+.preset {
+  text-align: left;
+  font: 500 .78rem/1.3 var(--sans);
+  padding: .55rem .65rem;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  cursor: pointer;
+  color: var(--ink);
+}
+.preset:hover { background: var(--paper-sunk); }
+.preset[aria-pressed="true"] { border-color: var(--ink); background: var(--paper-sunk); }
+.preset small { display: block; color: var(--muted); font-size: .68rem; font-family: var(--mono); margin-top: .15rem; }
+
+.field { margin-bottom: .9rem; }
+.field > label {
+  display: block;
+  font-family: var(--mono);
+  font-size: .68rem;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: .35rem;
+}
+.field input[type="text"], .field select {
+  width: 100%;
+  font: 400 .82rem/1.4 var(--mono);
+  padding: .55rem .6rem;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+}
+.field select { font-family: var(--sans); }
+.field input[type="text"]:focus, .field select:focus { border-color: var(--ink); outline: none; }
+
+.toggles { display: grid; gap: .4rem; margin-bottom: .9rem; }
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  font-size: .85rem;
+  cursor: pointer;
+  padding: .35rem 0;
+}
+.toggle input { accent-color: var(--ink); width: 15px; height: 15px; }
+
+/* Il finto browser */
+.viewport { border: 1px solid var(--rule); border-radius: 4px; overflow: hidden; background: var(--paper); }
+.viewport__bar {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .55rem .7rem;
+  border-bottom: 1px solid var(--rule);
+  background: var(--paper-sunk);
+}
+.viewport__addr {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--mono);
+  font-size: .72rem;
+  padding: .3rem .5rem;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.rankchip {
+  font-family: var(--mono);
+  font-size: .7rem;
+  font-weight: 600;
+  padding: .22rem .45rem;
+  border-radius: 3px;
+  border: 1px solid currentColor;
+  white-space: nowrap;
+}
+
+.stage { position: relative; min-height: 420px; display: grid; place-items: center; padding: 1.6rem; background: var(--paper-sunk); }
+
+.fakepage {
+  width: 100%;
+  max-width: 300px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 1.3rem;
+  text-align: center;
+}
+.fakepage__logo {
+  width: 38px; height: 38px; border-radius: 50%;
+  background: var(--rule); margin: 0 auto .7rem;
+  display: grid; place-items: center; font-weight: 700; color: var(--muted);
+}
+.fakepage h4 { margin: 0; font-size: .95rem; }
+.fakepage__urgent { color: var(--flag); font-size: .74rem; font-weight: 700; margin: .35rem 0 0; }
+.fakepage__row { margin-top: .8rem; text-align: left; }
+.fakepage__row span { display: block; font-size: .66rem; color: var(--muted); margin-bottom: .2rem; font-family: var(--mono); }
+.fakepage__row i {
+  display: block; height: 30px; border: 1px solid var(--rule);
+  border-radius: 3px; background: var(--paper-sunk);
+}
+.fakepage__btn {
+  margin-top: .9rem; height: 32px; border-radius: 3px;
+  background: var(--muted); color: var(--paper);
+  display: grid; place-items: center; font-size: .78rem; font-weight: 600;
+}
+.fakepage__action { margin-top: .8rem; font-family: var(--mono); font-size: .62rem; color: var(--muted); word-break: break-all; }
+
+/* L'avviso discreto e l'interstiziale */
+.pill {
+  position: absolute; top: .9rem; right: 1.1rem;
+  display: flex; align-items: center; gap: .7rem;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--notice);
+  border-radius: 3px;
+  padding: .5rem .65rem;
+  font-size: .76rem;
+  box-shadow: 0 6px 20px #10131a12;
+  max-width: 82%;
+}
+.pill img { width: 16px; height: 16px; }
+.pill button {
+  font: 600 .7rem var(--sans); cursor: pointer;
+  background: none; border: 0; border-bottom: 1px solid currentColor;
+  padding: 0; color: var(--ink);
+}
+
+.block {
+  position: absolute; inset: 0; z-index: 5;
+  background: var(--paper);
+  padding: clamp(1rem, 3vw, 1.8rem);
+  border-top: 3px solid var(--flag);
+  display: flex;
+  flex-direction: column;
+}
+/* Solo il centro scorre. Testa e azioni restano sempre visibili: con molte
+   anomalie il contenuto eccede, e "Torna al sicuro" non deve finire fuori
+   vista — è l'azione che protegge l'utente. */
+.block__scroll { flex: 1; min-height: 0; overflow-y: auto; }
+.block__tag {
+  display: inline-flex; align-items: center; gap: .4rem;
+  font-family: var(--mono); font-size: .68rem; font-weight: 600;
+  letter-spacing: .08em; text-transform: uppercase;
+  color: var(--flag);
+}
+.block h4 { font-size: clamp(1.1rem, 2.6vw, 1.45rem); margin: .5rem 0 .35rem; letter-spacing: -.02em; }
+.block__sub { color: var(--muted); font-size: .85rem; margin: 0 0 1.1rem; max-width: 48ch; }
+
+.levels { display: grid; gap: .5rem; margin-bottom: 1.1rem; }
+.level { display: grid; grid-template-columns: 1fr auto; gap: .8rem; align-items: center; font-size: .8rem; }
+.level__name { color: var(--muted); }
+.level.is-suppressed .level__name { text-decoration: line-through; color: var(--clear); }
+.level__pips { display: flex; gap: 3px; }
+.level__pips i { width: 22px; height: 5px; border-radius: 1px; background: var(--rule); display: block; }
+.level__pips i.on { background: var(--notice); }
+.level__pips i.hot { background: var(--flag); }
+
+.reasons { margin: 0 0 1rem; padding-left: 1.1rem; font-size: .84rem; }
+.reasons li { margin-bottom: .35rem; }
+.reasons li::marker { color: var(--flag); }
+.exempt { margin: 0 0 1rem; font-size: .78rem; color: var(--clear); background: var(--clear-wash); border-radius: 3px; padding: .6rem .75rem; }
+.exempt div + div { margin-top: .25rem; }
+
+/* Le azioni restano agganciate in fondo: con molte anomalie il contenuto
+   scorre, e "Torna al sicuro" non deve mai finire sotto il bordo — è
+   l'azione che protegge l'utente. */
+.block__actions {
+  display: flex; flex-wrap: wrap; gap: .5rem;
+  flex: none;
+  padding-top: .9rem;
+  border-top: 1px solid var(--rule-soft);
+  margin-top: .9rem;
+}
+.block__actions .btn { font-size: .82rem; padding: .6rem .9rem; }
+
+.diag {
+  display: flex; flex-wrap: wrap; gap: .3rem 1rem;
+  justify-content: space-between;
+  padding: .6rem .8rem;
+  border-top: 1px solid var(--rule);
+  font-family: var(--mono); font-size: .7rem; color: var(--muted);
+}
+.bypass {
+  position: absolute; left: .8rem; right: .8rem; top: .8rem; z-index: 6;
+  display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: space-between;
+  background: var(--ink); color: var(--paper);
+  border-radius: 3px; padding: .5rem .7rem; font-size: .76rem;
+}
+.bypass button { font: 600 .74rem var(--sans); background: none; border: 0; color: var(--paper); border-bottom: 1px solid currentColor; cursor: pointer; padding: 0; }
+
+.is-hidden { display: none !important; }
+
+/* ─── Catalogo delle regole ───────────────────────────────────────────────── */
+
+.rulegroup { border: 1px solid var(--rule); border-radius: 4px; margin-top: 1rem; overflow: hidden; }
+.rulegroup__head {
+  padding: .8rem 1.1rem;
+  background: var(--paper-sunk);
+  border-bottom: 1px solid var(--rule);
+  display: flex; flex-wrap: wrap; gap: .2rem 1rem; align-items: baseline; justify-content: space-between;
+}
+.rulegroup__head h3 { margin: 0; }
+.rulegroup__ask { font-size: .8rem; color: var(--muted); }
+.rule {
+  display: grid;
+  gap: .15rem .9rem;
+  padding: .75rem 1.1rem;
+  border-top: 1px solid var(--rule-soft);
+}
+.rule:first-child { border-top: 0; }
+@media (min-width: 760px) { .rule { grid-template-columns: 15.5rem 1fr; align-items: baseline; } }
+.rule__id { font-family: var(--mono); font-size: .75rem; }
+.rule__what { font-size: .85rem; color: var(--muted); }
+.rule__kind {
+  font-family: var(--mono); font-size: .6rem; letter-spacing: .07em;
+  text-transform: uppercase; color: var(--muted);
+  border: 1px solid var(--rule); border-radius: 2px; padding: 0 .3rem; margin-left: .35rem;
+  white-space: nowrap;
+}
+
+/* ─── Scala dei livelli ───────────────────────────────────────────────────── */
+
+.scale { display: grid; gap: 1px; background: var(--rule); border: 1px solid var(--rule); border-radius: 4px; overflow: hidden; margin-top: 2rem; }
+@media (min-width: 680px) { .scale { grid-template-columns: repeat(5, 1fr); } }
+.scale__item { background: var(--paper); padding: 1rem; }
+.scale__n { font-family: var(--mono); font-size: 1.5rem; font-weight: 600; line-height: 1; }
+.scale__label { font-weight: 700; font-size: .82rem; margin-top: .45rem; letter-spacing: -.01em; }
+.scale__desc { font-size: .74rem; color: var(--muted); margin-top: .25rem; line-height: 1.45; }
+
+/* ─── Installazione ───────────────────────────────────────────────────────── */
+
+.install { display: grid; gap: 1rem; margin-top: 2rem; }
+@media (min-width: 760px) { .install { grid-template-columns: 1fr 1fr; } }
+.install ol { margin: .8rem 0 0; padding-left: 1.1rem; font-size: .88rem; }
+.install li { margin-bottom: .4rem; }
+.install li::marker { font-family: var(--mono); font-size: .78rem; color: var(--muted); }
+code {
+  font-family: var(--mono);
+  font-size: .84em;
+  background: var(--paper-sunk);
+  border: 1px solid var(--rule-soft);
+  border-radius: 2px;
+  padding: .05em .3em;
+}
+
+/* ─── Substack: parla l'autore, non il progetto — quindi niente gradiente ──── */
+/* È l'eroe rovesciato: lì un indirizzo che mente, qui uno che dice il vero.
+ * Il verde resta un verdetto: smzstudio.substack.com è davvero quel dominio. */
+
+.letter {
+  display: grid;
+  gap: clamp(1.4rem, 4vw, 2.6rem);
+  border: 1px solid var(--ink);
+  border-radius: 4px;
+  padding: clamp(1.4rem, 4vw, 2.4rem);
+  background:
+    repeating-linear-gradient(0deg, transparent 0 31px, var(--rule-soft) 31px 32px),
+    var(--paper);
+}
+@media (min-width: 860px) { .letter { grid-template-columns: 1.15fr 1fr; align-items: center; } }
+.letter h2 { max-width: 22ch; margin-top: .6rem; }
+.letter .lede { font-size: .95rem; }
+.letter .btn { margin-top: 1.4rem; }
+.letter__addr {
+  display: grid;
+  gap: .75rem;
+  text-decoration: none;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 1.3rem 1.2rem;
+  box-shadow: 6px 6px 0 var(--ink);
+  transition: transform .12s ease, box-shadow .12s ease;
+}
+.letter__addr:hover { transform: translate(-2px, -2px); box-shadow: 8px 8px 0 var(--ink); }
+@media (prefers-reduced-motion: reduce) { .letter__addr { transition: none; } }
+.letter__url {
+  font-family: var(--mono);
+  font-size: clamp(1.05rem, 2.6vw, 1.45rem);
+  overflow-wrap: anywhere;
+  padding-bottom: .7rem;
+  border-bottom: 2px solid var(--clear);
+}
+.letter__url b { font-weight: 600; }
+.letter__url span { color: var(--muted); }
+.letter__verdict {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  justify-self: start;
+  font-size: .82rem;
+  font-weight: 700;
+  color: var(--clear);
+  background: var(--clear-wash);
+  border-radius: 999px;
+  padding: .3rem .7rem;
+}
+.letter__note { font-family: var(--mono); font-size: .72rem; color: var(--muted); }
+
+/* ─── Sostegno: qui parla il progetto, quindi il gradiente ────────────────── */
+
+/* ─── Open source: la firma dell'autore, comune alle landing di @savez ──────── */
+
+.author { display: flex; align-items: center; gap: .8rem; margin: 1.4rem 0 0; color: var(--muted); font-size: .92rem; max-width: var(--measure); }
+.author img { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--rule); }
+.stack { list-style: none; margin: 1.6rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: .4rem; }
+.stack li { font-family: var(--mono); font-size: .74rem; border: 1px solid var(--rule); border-radius: 999px; padding: .22rem .65rem; color: var(--muted); }
+
+.support {
+  border-radius: 4px;
+  padding: 2px;
+  background: linear-gradient(105deg, var(--brand-a), var(--brand-b) 52%, var(--brand-c));
+}
+.support__in {
+  background: var(--paper);
+  border-radius: 3px;
+  padding: clamp(1.4rem, 4vw, 2.2rem);
+  display: grid;
+  gap: 1.2rem;
+}
+@media (min-width: 720px) { .support__in { grid-template-columns: 1fr auto; align-items: center; } }
+.support .eyebrow { display: block; margin-bottom: .45rem; }
+.support h3 { font-size: 1.15rem; letter-spacing: -.02em; }
+.support p { margin: .35rem 0 0; color: var(--muted); font-size: .9rem; max-width: 48ch; }
+.support .btn--coffee {
+  background: linear-gradient(105deg, var(--brand-a), var(--brand-b) 60%, var(--brand-c));
+  color: #fff;
+  border: 0;
+  padding: .85rem 1.3rem;
+  white-space: nowrap;
+}
+
+/* ─── Piede ───────────────────────────────────────────────────────────────── */
+
+.foot { border-top: 1px solid var(--rule); padding-block: 2.2rem 3rem; }
+.foot__in { display: grid; gap: 1.4rem; }
+@media (min-width: 760px) { .foot__in { grid-template-columns: 1.4fr 1fr 1fr; } }
+.foot h4 { font-family: var(--mono); font-size: .68rem; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 0 0 .6rem; font-weight: 400; }
+.foot ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
+.foot a { font-size: .87rem; text-decoration: none; color: var(--muted); }
+.foot a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.foot__note { font-size: .8rem; color: var(--muted); margin: 0; max-width: 40ch; }
+.foot__sign { display: grid; gap: 1.4rem; margin-top: 2rem; padding-top: 1.6rem; border-top: 1px solid var(--rule-soft); }
+@media (min-width: 760px) { .foot__sign { grid-template-columns: 1.4fr 1fr 1fr; align-items: start; } .foot__others { grid-column: span 2; } }
+.foot__author, .foot__others a { display: flex; align-items: center; gap: .75rem; color: var(--ink); }
+.foot a.foot__author, .foot__others a { color: var(--ink); text-decoration: none; }
+.foot__author img { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--rule); }
+.foot__author > span, .foot__others a > span { display: grid; line-height: 1.35; font-size: .87rem; }
+.foot__author > span > span, .foot__others a > span > span { color: var(--muted); font-size: .8rem; }
+.foot__others ul { gap: .5rem; }
+@media (min-width: 760px) { .foot__others ul { grid-template-columns: 1fr 1fr; column-gap: 1.4rem; } }
+.foot__others a { height: 100%; border: 1px solid var(--rule); border-radius: 4px; padding: .6rem .8rem; background: var(--paper-sunk); }
+.foot__others a:hover { border-color: var(--muted); text-decoration: none; }
+.foot__others img { width: 28px; height: 28px; border-radius: 6px; flex: none; }
+.foot__legal a { font-size: inherit; color: var(--ink); }
+.foot__legal { margin-top: 2rem; padding-top: 1.2rem; border-top: 1px solid var(--rule-soft); font-family: var(--mono); font-size: .68rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; justify-content: space-between; }
+
+.warnbox {
+  margin-top: 1.4rem;
+  border: 1px solid var(--notice);
+  border-radius: 4px;
+  padding: 1rem 1.2rem;
+  font-size: .87rem;
+}
+.warnbox strong { display: block; margin-bottom: .3rem; }
+
+/* ─── Secondo parere IA ───────────────────────────────────────────────────────
+ *
+ * Neutro, di proposito: i colori dei verdetti (r1–r5, clear/notice/warn/flag)
+ * sono del motore. Il modello dà una stima, non un verdetto, e non deve poter
+ * sembrare più autorevole del motore.
+ */
+
+.ai {
+  margin-top: 1.4rem;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 1.1rem 1.2rem;
+  background: var(--paper-sunk);
+}
+.ai__head { display: flex; flex-wrap: wrap; gap: .2rem 1rem; align-items: baseline; }
+.ai h3 { margin: 0; font-size: 1.05rem; }
+.ai__lede, .ai__note, .ai__credit { font-size: .85rem; color: var(--muted); max-width: var(--measure); }
+.ai__lede { margin: .5rem 0 0; }
+.ai__note { margin: .8rem 0 0; }
+.ai__box { margin-top: .9rem; font-size: .88rem; }
+.ai__box p { margin: 0 0 .5rem; max-width: var(--measure); }
+.ai__actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .8rem; }
+.ai__box .btn { font-size: .82rem; padding: .6rem .9rem; }
+.ai progress { width: min(22rem, 100%); vertical-align: middle; margin-right: .6rem; }
+#ai-progress-text { font-family: var(--mono); font-size: .75rem; color: var(--muted); margin-right: .8rem; }
+.ai__pct { font-family: var(--mono); font-size: 1.8rem; font-weight: 600; line-height: 1.1; margin-bottom: .3rem; }
+.ai__compare { color: var(--muted); }
+.ai__credit { margin: 1rem 0 0; padding-top: .8rem; border-top: 1px solid var(--rule-soft); font-size: .76rem; }
+
+/* ─── Il percorso che porta al rank ───────────────────────────────────────────
+ *
+ * Una scala di passi, non un diagramma a scatole e frecce. Il contenuto è
+ * testo — «content.js legge il DOM e basta» — e il testo dentro un SVG non va
+ * a capo: su un telefono diventerebbe illeggibile o microscopico. Qui i
+ * connettori sono un filetto e un pallino numerato, e le righe si
+ * ricompongono da sole.
+ *
+ * Vale la regola della pagina: i passi sono neutri. L'unico colore è sui
+ * cinque ranghi dell'ultimo passo, perché è l'unico punto in cui il motore ha
+ * espresso un giudizio.
+ */
+.flow-intro { margin-top: 3rem; }
+.flow-heading { font-size: clamp(1.15rem, 2.4vw, 1.5rem); letter-spacing: -.02em; margin: .35rem 0 0; }
+.flow { list-style: none; margin: 2.5rem 0 0; padding: 0; }
+.flow__step { display: grid; grid-template-columns: 2.1rem 1fr; gap: 1.1rem; padding-bottom: 1.6rem; position: relative; }
+.flow__step::before { content: ''; position: absolute; left: 1.05rem; top: 2.1rem; bottom: 0; width: 1px; background: var(--rule); }
+.flow__step:last-child { padding-bottom: 0; }
+.flow__step:last-child::before { display: none; }
+.flow__mark { width: 2.1rem; height: 2.1rem; border-radius: 50%; border: 1px solid var(--rule); background: var(--paper); display: grid; place-items: center; font-family: var(--mono); font-size: .78rem; font-weight: 600; color: var(--muted); }
+.flow__title { font-size: .95rem; font-weight: 700; letter-spacing: -.01em; margin: .42rem 0 .3rem; }
+.flow__step p { font-size: .85rem; color: var(--muted); margin: 0; line-height: 1.55; max-width: 58ch; }
+.flow__step p + p { margin-top: .45rem; }
+.flow__chips { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .6rem; }
+.flow__chip { font-family: var(--mono); font-size: .69rem; border: 1px solid var(--rule); border-radius: 999px; padding: .16rem .55rem; color: var(--muted); background: var(--paper); white-space: nowrap; }
+.flow__ranks { display: flex; gap: .35rem; margin-top: .65rem; }
+.flow__rank { font-family: var(--mono); font-weight: 600; font-size: .82rem; border: 1.5px solid currentColor; border-radius: .35rem; width: 1.65rem; height: 1.65rem; display: grid; place-items: center; }
+
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap topbar__in">
+    <a class="brand" href="#top">
+      <img src="../icons/icon-48.png" alt="">
+      <span class="brand__name">NonAbbocco</span>
+    </a>
+    <nav class="topnav">
+      <a href="#prova">Try it</a>
+      <a href="#regole" class="is-hidden-sm">Rules</a>
+      <a href="#limiti" class="is-hidden-sm">Limits</a>
+      <a href="https://github.com/savez/nonAbbocco" aria-label="Code on GitHub"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span class="is-hidden-sm">GitHub</span></a>
+      <a href="#installa" class="topnav__cta">Install</a>
+      <span class="lang" role="group" aria-label="Language">
+        <a href="../" lang="it" hreflang="it" title="Italiano">IT</a>
+        <a href="./" lang="en" hreflang="en" title="English" aria-current="true">EN</a>
+      </span>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+<!-- ─── Hero: l'anatomia di un indirizzo ─────────────────────────────────── -->
+<section class="hero">
+  <div class="wrap">
+    <span class="eyebrow">Chrome and Firefox extension · open source</span>
+    <h1 class="hero__claim">The address looks right. <em>It isn't.</em></h1>
+    <p class="hero__sub">
+      Phishing doesn't get you because you're careless. It gets you because your eye reads the start of an address and stops there.
+    </p>
+
+    <div class="anatomy" id="anatomy">
+      <div class="anatomy__bar">
+        <span class="anatomy__dot"></span><span class="anatomy__dot"></span><span class="anatomy__dot"></span>
+        <span>address bar</span>
+      </div>
+
+      <div class="anatomy__url">
+        <span class="part part--decoy">
+          <span class="part__text">https://paypal.com</span>
+          <span class="part__brace"></span>
+          <span class="part__label">what you read</span>
+        </span><span class="part part--real">
+          <span class="part__text">.verifica-account.xyz</span>
+          <span class="part__brace"></span>
+          <span class="part__label">the actual site</span>
+        </span><span class="part">
+          <span class="part__text">/login</span>
+        </span>
+      </div>
+
+      <p class="anatomy__note">
+        The domain is <b>verifica-account.xyz</b>, which anyone can register for a few euros. &ldquo;paypal.com&rdquo; is just text sitting in front of it. NonAbbocco does this reading on every page you open, before you type anything.
+      </p>
+    </div>
+
+    <div class="hero__cta">
+      <a class="btn btn--solid" href="#installa">Install the extension</a>
+      <a class="btn btn--ghost" href="#prova">Try it below</a>
+      <a class="btn btn--ghost" href="https://github.com/savez/nonAbbocco"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg> Code on GitHub</a>
+    </div>
+  </div>
+</section>
+
+<!-- ─── Come decide ──────────────────────────────────────────────────────── -->
+<section class="band">
+  <div class="wrap">
+    <span class="eyebrow">How it decides</span>
+    <h2>Four questions, not a score</h2>
+    <p class="lede">
+      The first version of the engine added up points. It gave <b>55</b> to <code>paypal-secure.xyz/login</code> and <b>55</b> to <code>posteitaliane.it</code> too: a textbook attack and the real Poste site, same verdict. The problem was not the weights, it was adding up quantities that cannot be added.
+    </p>
+
+    <div class="questions">
+      <div class="question">
+        <div class="question__key">identity</div>
+        <p class="question__ask">Who does this site claim to be?</p>
+      </div>
+      <div class="question">
+        <div class="question__key">credentials</div>
+        <p class="question__ask">What is it asking you for?</p>
+      </div>
+      <div class="question">
+        <div class="question__key">transport</div>
+        <p class="question__ask">How does it send it?</p>
+      </div>
+      <div class="question">
+        <div class="question__key">reputation</div>
+        <p class="question__ask">What do others know about it?</p>
+      </div>
+    </div>
+
+    <div class="formula">
+      <div class="formula__row"><span class="formula__rank r5">rank 5</span><span class="formula__cond">veto — only a Safe Browsing match</span></div>
+      <div class="formula__row"><span class="formula__rank r4">rank 4</span><span class="formula__cond">identity ≥ 2 <b>AND</b> credentials ≥ 1</span></div>
+      <div class="formula__row"><span class="formula__rank r3">rank 3</span><span class="formula__cond">identity ≥ 2 <b>OR</b> (identity ≥ 1 <b>AND</b> credentials ≥ 1) <b>OR</b> (transport ≥ 2 <b>AND</b> credentials ≥ 1)</span></div>
+      <div class="formula__row"><span class="formula__rank r2">rank 2</span><span class="formula__cond">identity ≥ 1 <b>OR</b> transport ≥ 1 <b>OR</b> reputation ≥ 1</span></div>
+      <div class="formula__row"><span class="formula__rank r1">rank 1</span><span class="formula__cond">no evidence</span></div>
+    </div>
+
+    <div class="callout">
+      <p>
+        Look at what is missing: <b>credentials never appears alone</b>. A page asking for a password is not suspicious for that reason — it is the most normal thing on the web. If it were enough on its own, every login of every bank would be an alarm and you would uninstall the extension in two days.
+      </p>
+      <p>
+        This choice is what eliminated the false positives on <code>posteitaliane.it</code> and <code>login.microsoftonline.com</code>, and what keeps it from blocking your home router at <code>192.168.1.1</code>.
+      </p>
+    </div>
+
+    <div class="flow-intro">
+      <span class="eyebrow">The path</span>
+      <h3 class="flow-heading">From signals to number, in six steps</h3>
+    </div>
+      <ol class="flow">
+        <li class="flow__step">
+          <div class="flow__mark">1</div>
+          <div>
+            <div class="flow__title">The page finishes loading</div>
+            <p><code>content.js</code> reads the DOM and stops there: how many password fields there are, what the fields are called, which host the form points to, the title, the visible text. <b>It decides nothing.</b> It runs on every page you open, including the attacker's, and neither secrets nor judgments are kept there.</p>
+            <div class="flow__chips"><span class="flow__chip">password fields</span><span class="flow__chip">field names</span><span class="flow__chip">form destination</span><span class="flow__chip">title</span><span class="flow__chip">visible text</span></div>
+
+          </div>
+        </li>
+        <li class="flow__step">
+          <div class="flow__mark">2</div>
+          <div>
+            <div class="flow__title">The signals reach background.js</div>
+            <p><code>background.js</code> is the only context that can import the engine as a module, so it is the only place where the heuristics exist. From the address it derives what the DOM does not say.</p>
+            <div class="flow__chips"><span class="flow__chip">punycode → Unicode</span><span class="flow__chip">registrable domain (PSL)</span><span class="flow__chip">tokenization</span><span class="flow__chip">confusables skeleton</span></div>
+
+          </div>
+        </li>
+        <li class="flow__step">
+          <div class="flow__mark">3</div>
+          <div>
+            <div class="flow__title">The rules fire in order</div>
+            <p>First the <b>exemptions</b>, which zero out whole categories: no score survives an exemption, and that is how the home router does not become an alarm. Then the <b>veto</b>. Then the <b>strong</b> rules (2 levels) and the <b>weak</b> ones (1 level, and on their own they never go past level 1).</p>
+            <div class="flow__chips"><span class="flow__chip">23 rules</span><span class="flow__chip">exemptions → veto → strong → weak</span></div>
+
+          </div>
+        </li>
+        <li class="flow__step">
+          <div class="flow__mark">4</div>
+          <div>
+            <div class="flow__title">Every rule feeds a category</div>
+            <p>Not a single total: four separate accumulators, each saturated at 3. Adding across incommensurable categories is the mistake the first engine made.</p>
+            <div class="flow__chips"><span class="flow__chip">identity</span><span class="flow__chip">credentials</span><span class="flow__chip">transport</span><span class="flow__chip">reputation</span></div>
+
+          </div>
+        </li>
+        <li class="flow__step">
+          <div class="flow__mark">5</div>
+          <div>
+            <div class="flow__title">The tuple of levels goes into a table</div>
+            <p>The rank is not a threshold on a sum: it is a <b>reading</b> of the four-level tuple. Two pages with the same total but different categories get different answers — which is the whole point.</p>
+
+
+          </div>
+        </li>
+        <li class="flow__step">
+          <div class="flow__mark">6</div>
+          <div>
+            <div class="flow__title">The rank comes out, and with it what you see</div>
+            <p>Above the threshold you chose, the interstitial. Below, the pill. Either way the verdict ends up in <code>storage.session</code>, and it is <b>that</b> which the toolbar popup re-reads: one number, not two calculations that look alike.</p>
+
+            <div class="flow__ranks"><span class="flow__rank r1" title="No known signal">1</span><span class="flow__rank r2" title="Some anomalies">2</span><span class="flow__rank r3" title="Moderately suspicious">3</span><span class="flow__rank r4" title="High risk">4</span><span class="flow__rank r5" title="Confirmed threat">5</span></div>
+          </div>
+        </li>
+      </ol>
+
+    <div class="scale">
+        <div class="scale__item">
+          <div class="scale__n r1">1</div>
+          <div class="scale__label">No known signal</div>
+          <p class="scale__desc">We found no signs of phishing. That does not guarantee the site is safe.</p>
+        </div>
+        <div class="scale__item">
+          <div class="scale__n r2">2</div>
+          <div class="scale__label">Some anomalies</div>
+          <p class="scale__desc">Something is off, but it could be legitimate. Check the address.</p>
+        </div>
+        <div class="scale__item">
+          <div class="scale__n r3">3</div>
+          <div class="scale__label">Moderately suspicious</div>
+          <p class="scale__desc">Several suspicious elements together. Don't enter data unless you are sure.</p>
+        </div>
+        <div class="scale__item">
+          <div class="scale__n r4">4</div>
+          <div class="scale__label">High risk</div>
+          <p class="scale__desc">The site imitates a known service and asks for data. Most likely a scam.</p>
+        </div>
+        <div class="scale__item">
+          <div class="scale__n r5">5</div>
+          <div class="scale__label">Confirmed threat</div>
+          <p class="scale__desc">Site flagged as dangerous. Do not enter any data.</p>
+        </div>
+    </div>
+  </div>
+</section>
+
+<!-- ─── Simulatore ───────────────────────────────────────────────────────── -->
+<section class="band" id="prova">
+  <div class="wrap">
+    <span class="eyebrow">Try it</span>
+    <h2>Build a fake page and see what happens</h2>
+    <p class="lede">
+      The verdicts are produced by the same code that runs in the extension: this page imports <code>src/scoring.js</code>. Nothing really navigates, it is all simulated in here.
+    </p>
+
+    <div id="engine-warning" class="warnbox is-hidden">
+      <strong>The engine did not load.</strong>
+      The page imports <code>src/scoring.js</code> as an ES module, and modules do not load over <code>file://</code>. Serve the folder — for example with <code>npx serve .</code> — and reopen from <code>http://localhost</code>.
+    </div>
+
+    <div class="sim">
+      <div class="panel">
+        <div class="panel__head"><span class="eyebrow">The fake page</span></div>
+        <div class="panel__body">
+          <div class="presets" id="presets">
+            <button class="preset" data-preset="legit" type="button">Real PayPal<small>paypal.com</small></button>
+            <button class="preset" data-preset="typo" type="button">Typosquatting<small>paypal-secure.xyz</small></button>
+            <button class="preset" data-preset="sub" type="button">Brand in the subdomain<small>paypal.com.???.xyz</small></button>
+            <button class="preset" data-preset="pages" type="button">Free hosting<small>???.pages.dev</small></button>
+          </div>
+
+          <div class="field">
+            <label for="sim-url">Address</label>
+            <input id="sim-url" type="text" spellcheck="false" value="https://paypal-secure.xyz/it/login">
+          </div>
+          <div class="field">
+            <label for="sim-title">Page title</label>
+            <input id="sim-title" type="text" value="Sign in to PayPal — verification required">
+          </div>
+          <div class="field">
+            <label for="sim-action">Where the form submits</label>
+            <input id="sim-action" type="text" spellcheck="false" value="">
+          </div>
+
+          <div class="toggles">
+            <label class="toggle"><input id="sim-pwd" type="checkbox" checked> Asks for a password</label>
+            <label class="toggle"><input id="sim-urgency" type="checkbox" checked> Insists on urgency</label>
+          </div>
+
+          <div class="field">
+            <label for="sim-threshold">Blocking threshold (in the options)</label>
+            <select id="sim-threshold">
+              <option value="5" selected>Level 5 — confirmed threat only</option>
+              <option value="4">Level 4 — also high risk</option>
+              <option value="3">Level 3 — also moderate suspicion</option>
+              <option value="2">Level 2 — maximum sensitivity</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="viewport">
+        <div class="viewport__bar">
+          <span class="anatomy__dot"></span><span class="anatomy__dot"></span><span class="anatomy__dot"></span>
+          <span class="viewport__addr" id="mock-url"></span>
+          <span class="rankchip" id="rank-chip">1/5</span>
+        </div>
+
+        <div class="stage">
+          <div class="fakepage">
+            <div class="fakepage__logo">P</div>
+            <h4 id="fake-title"></h4>
+            <p class="fakepage__urgent" id="fake-urgent">Verification required within 24 hours.</p>
+            <div class="fakepage__row"><span>email</span><i></i></div>
+            <div class="fakepage__row"><span>password</span><i></i></div>
+            <div class="fakepage__btn">Sign in</div>
+            <p class="fakepage__action" id="fake-action"></p>
+          </div>
+
+          <div class="pill is-hidden" id="pill">
+            <img src="../icons/icon-48.png" alt="">
+            <span><b id="pill-level"></b><br><span style="color:var(--muted)">below the blocking threshold</span></span>
+            <button type="button" id="pill-details">Details</button>
+          </div>
+
+          <div class="bypass is-hidden" id="bypass">
+            <span>Block ignored for this page.</span>
+            <button type="button" id="bypass-undo">Restore</button>
+          </div>
+
+          <div class="block is-hidden" id="block">
+            <span class="block__tag" id="block-tag"></span>
+            <h4>Don't take the bait</h4>
+            <p class="block__sub" id="block-sub"></p>
+
+            <div class="block__scroll">
+              <div class="levels" id="levels"></div>
+              <ul class="reasons" id="reasons"></ul>
+              <div class="exempt is-hidden" id="exempt"></div>
+            </div>
+
+            <div class="block__actions">
+              <button class="btn btn--solid" type="button" id="go-safe">Back to safety</button>
+              <button class="btn btn--ghost" type="button" id="go-anyway">Proceed anyway</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="diag">
+          <span id="diag-state"></span>
+          <span id="diag-levels"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="ai" id="ai">
+      <div class="ai__head">
+        <span class="eyebrow">Second opinion</span>
+        <h3>Ask an AI model</h3>
+      </div>
+      <p class="ai__lede">
+        A small Liquid AI model runs in your browser and gives an estimate, starting only from the address and the fields above. It does not change the engine's verdict: it sits alongside it.
+      </p>
+
+      <div id="ai-unsupported" class="ai__note is-hidden">
+        The AI second opinion requires WebGPU: try an up-to-date Chrome or Edge, on a computer.
+      </div>
+
+      <div id="ai-start" class="ai__box is-hidden">
+        <button class="btn btn--ghost" type="button" id="ai-run">AI second opinion</button>
+      </div>
+
+      <div id="ai-consent" class="ai__box is-hidden">
+        <p id="ai-consent-text"></p>
+        <div class="ai__actions">
+          <button class="btn btn--solid" type="button" id="ai-accept">Download and analyze</button>
+          <button class="btn btn--ghost" type="button" id="ai-decline">Not now</button>
+        </div>
+      </div>
+
+      <div id="ai-progress" class="ai__box is-hidden" role="status">
+        <progress id="ai-bar" max="100" value="0"></progress>
+        <span id="ai-progress-text"></span>
+        <button class="btn btn--ghost" type="button" id="ai-cancel">Cancel</button>
+      </div>
+
+      <div id="ai-result" class="ai__box is-hidden" aria-live="polite">
+        <div class="ai__pct" id="ai-pct"></div>
+        <p id="ai-pct-text"></p>
+        <p id="ai-cat" class="is-hidden"><b id="ai-cat-text"></b></p>
+        <p id="ai-compare" class="ai__compare"></p>
+      </div>
+
+      <div id="ai-error" class="ai__box is-hidden" role="alert">
+        <p id="ai-error-text"></p>
+        <div class="ai__actions"><button class="btn btn--ghost" type="button" id="ai-retry">Retry</button></div>
+      </div>
+
+      <p class="ai__credit">
+        Second opinion by <a href="https://huggingface.co/onnx-community/d1-omni-600M-ONNX" rel="noopener"><code>d1-omni-600M</code></a> from Liquid AI, under <a href="https://www.liquid.ai/lfm-license" rel="noopener">LFM Open License v1.0</a>. The weights are downloaded from Hugging Face and are not under the MIT license: the code of this page is.
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- ─── Catalogo delle regole ────────────────────────────────────────────── -->
+<section class="band" id="regole">
+  <div class="wrap">
+    <span class="eyebrow">23 regole · 50 marchi · 151 domini legittimi</span>
+    <h2>What it looks at, exactly</h2>
+    <p class="lede">
+      Every rule feeds one of the four categories. This list is generated from <code>src/rules.js</code>: it cannot describe something the engine does not do. The text of each one is the sentence you would really read in the warning.
+    </p>
+
+      <div class="rulegroup">
+        <div class="rulegroup__head">
+          <h3>Site identity</h3>
+          <span class="rulegroup__ask">Who does this site claim to be?</span>
+        </div>
+        <div class="rule">
+          <div class="rule__id">brand-in-subdomain<span class="rule__kind">strong</span></div>
+          <div class="rule__what">The name &quot;PayPal&quot; appears in the subdomain, but the real domain is a different one: a trick to make you read a brand where there is none.</div>
+        </div>
+        <div class="rule">
+          <div class="rule__id">brand-in-registrable-domain<span class="rule__kind">strong</span></div>
+          <div class="rule__what">The domain evokes the brand &quot;PayPal&quot; without belonging to it.</div>
+        </div>
+        <div class="rule">
+          <div class="rule__id">brand-typosquatting<span class="rule__kind">weak</span></div>
+          <div class="rule__what">The site name looks like &quot;PayPal&quot; but is not spelled the same: it is a typo registered on purpose, for people reading in a hurry.</div>
+        </div>
+        <div class="rule">
+          <div class="rule__id">homograph-brand-collision<span class="rule__kind">strong</span></div>
+          <div class="rule__what">The address uses characters from another alphabet to look like &quot;PayPal&quot;. Spelled out in full it is: pаypal.com</div>
+        </div>
+        <div class="rule">
+          <div class="rule__id">mixed-script-label<span class="rule__kind">strong</span></div>
+          <div class="rule__what">The address mixes different alphabets inside the same word (pаypal), which no language requires.</div>
+        </div>
+        <div class="rule">
+          <div class="rule__id">userinfo-in-authority<span class="rule__kind">strong</span></div>
+          <div class="rule__what">The address shows &quot;pаypal.com&quot; before the at sign, but the site you are actually visiting is evil-collector.xyz.</div>
+        </div>
+        <div class="rule">
+          <div class="rule__id">raw-ip-host<span class="rule__kind">strong</span></div>
+          <div class="rule__what">The site is reached through a numeric address (185.220.101.5) instead of a domain name.</div>
+        </div>
+        <div class="rule">
+          <div class="rule__id">ephemeral-hosting<span class="rule__kind">weak</span></div>
+          <div class="rule__what">The page is hosted on a free service (pages.dev), where anyone can publish in a few minutes.</div>
+        </div>
+        <div class="rule">
+          <div class="rule__id">suspicious-tld<span class="rule__kind">weak</span></div>
+          <div class="rule__what">The domain extension (.xyz) is one of the cheap ones most used for scams.</div>
+        </div>
+        <div class="rule">
+          <div class="rule__id">deep-subdomain-nesting<span class="rule__kind">weak</span></div>
+          <div class="rule__what">The address has 5 levels of subdomain, often used to push the real domain out of sight.</div>
+        </div>
+        <div class="rule">
+          <div class="rule__id">brand-claimed-in-title<span class="rule__kind">weak</span></div>
+          <div class="rule__what">The page presents itself as &quot;PayPal&quot;, but the domain does not belong to that brand.</div>
+        </div>
+      </div>
+      <div class="rulegroup">
+        <div class="rulegroup__head">
+          <h3>Data requested</h3>
+          <span class="rulegroup__ask">What is it asking you for?</span>
+        </div>
+        <div class="rule">
+          <div class="rule__id">credential-surface<span class="rule__kind">weak</span></div>
+          <div class="rule__what">The page asks for a password.</div>
+        </div>
+        <div class="rule">
+          <div class="rule__id">sensitive-fields<span class="rule__kind">weak</span></div>
+          <div class="rule__what">The page asks for particularly sensitive data (OTP code).</div>
+        </div>
+        <div class="rule">
+          <div class="rule__id">access-words-in-url<span class="rule__kind">weak</span></div>
+          <div class="rule__what">The address contains words typical of login or reminder pages (login).</div>
+        </div>
+        <div class="rule">
+          <div class="rule__id">cross-origin-credential-form<span class="rule__kind">weak</span></div>
+          <div class="rule__what">The form sends the data to a different domain from the one you are visiting (raccolta-dati.xyz).</div>
+        </div>
+        <div class="rule">
+          <div class="rule__id">urgency-language<span class="rule__kind">weak</span></div>
+          <div class="rule__what">The text insists on urgency, a technique used to make you act without thinking.</div>
+        </div>
+      </div>
+      <div class="rulegroup">
+        <div class="rulegroup__head">
+          <h3>Connection security</h3>
+          <span class="rulegroup__ask">How does it send it?</span>
+        </div>
+        <div class="rule">
+          <div class="rule__id">password-over-http<span class="rule__kind">strong</span></div>
+          <div class="rule__what">The password would travel in the clear: the connection is not encrypted.</div>
+        </div>
+        <div class="rule">
+          <div class="rule__id">non-standard-port<span class="rule__kind">weak</span></div>
+          <div class="rule__what">The site answers on a non-standard port (8443).</div>
+        </div>
+        <div class="rule">
+          <div class="rule__id">opaque-top-level-document<span class="rule__kind">strong</span></div>
+          <div class="rule__what">The page is loaded from a scheme with no verifiable origin (data:).</div>
+        </div>
+      </div>
+      <div class="rulegroup">
+        <div class="rulegroup__head">
+          <h3>Reputation</h3>
+          <span class="rulegroup__ask">What do others know about it?</span>
+        </div>
+        <div class="rule">
+          <div class="rule__id">safebrowsing-hit<span class="rule__kind">veto</span></div>
+          <div class="rule__what">Google Safe Browsing flags this site as dangerous (SOCIAL_ENGINEERING).</div>
+        </div>
+      </div>
+      <div class="rulegroup">
+        <div class="rulegroup__head">
+          <h3>Exemptions</h3>
+          <span class="rulegroup__ask">Evaluated first. No score survives an exemption.</span>
+        </div>
+        <div class="rule">
+          <div class="rule__id">trusted-brand-domain<span class="rule__kind">exemption</span></div>
+          <div class="rule__what">The domain really does belong to the brand it represents.</div>
+        </div>
+        <div class="rule">
+          <div class="rule__id">private-network<span class="rule__kind">exemption</span></div>
+          <div class="rule__what">Address on a local or private network: it is not reachable from the Internet.</div>
+        </div>
+        <div class="rule">
+          <div class="rule__id">user-allowlisted<span class="rule__kind">exemption</span></div>
+          <div class="rule__what">A site you marked as trusted in the settings.</div>
+        </div>
+      </div>
+  </div>
+</section>
+
+<!-- ─── Limiti ───────────────────────────────────────────────────────────── -->
+<section class="band" id="limiti">
+  <div class="wrap">
+    <span class="eyebrow">Limits</span>
+    <h2>What it cannot do</h2>
+    <p class="lede">
+      A security tool that hides its limits is worse than one that has none, because it makes you lower your guard where you should not.
+    </p>
+
+    <div class="callout callout--flag">
+      <p>
+        <b>Level 1 means “no known signal”, not “safe site”.</b> A phishing kit on a clean domain with a valid certificate may trigger no rule at all. No NonAbbocco screen will ever tell you a site is safe: replacing your caution with false certainty would do more harm than staying silent.
+      </p>
+    </div>
+
+    <div class="callout">
+      <p>
+        <b>The brand list does not scale.</b> No hand-curated list will cover the brands we did not foresee. That is why a recognized brand alone does not produce a high rank — the conjunction is required — and why broad coverage is Safe Browsing's job, a list we do not maintain.
+      </p>
+      <p>
+        <b>In Manifest V3 there is no way to block a network request.</b> NonAbbocco does not prevent loading: it replaces it with a warning within a few hundred milliseconds. Phishing requires you to read and type, and that is the window it closes.
+      </p>
+      <p>
+        <b>It does not intercept submission via JavaScript.</b> That would require injecting code into the page's context, i.e. into the attacker's home turf: unreliable as detection and a concrete attack surface in exchange. A deliberate choice, not an oversight.
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- ─── Installazione ────────────────────────────────────────────────────── -->
+<section class="band" id="installa">
+  <div class="wrap">
+    <span class="eyebrow">Installation</span>
+    <h2>Not on the stores yet</h2>
+    <p class="lede">It loads in developer mode from the repository files.</p>
+
+    <div class="install">
+      <div class="panel">
+        <div class="panel__head"><h3>Chrome, Edge, Brave</h3></div>
+        <div class="panel__body">
+          <ol>
+            <li>Clone the repository into a local folder.</li>
+            <li>Open <code>chrome://extensions</code>.</li>
+            <li>Turn on <b>Developer mode</b> at the top right.</li>
+            <li>Press <b>Load unpacked</b> and choose the folder.</li>
+            <li>Adjust the blocking threshold from the <b>Options</b>.</li>
+          </ol>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel__head"><h3>Firefox</h3></div>
+        <div class="panel__body">
+          <ol>
+            <li>Open <code>about:debugging#/runtime/this-firefox</code>.</li>
+            <li>Press <b>Load Temporary Add-on</b>.</li>
+            <li>Select <code>manifest.json</code>.</li>
+          </ol>
+          <p class="lede" style="font-size:.82rem;margin-top:.8rem">
+            A temporary load resets when the browser closes.
+          </p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ─── Open source ──────────────────────────────────────────────────────── -->
+<section class="band" id="open-source">
+  <div class="wrap">
+    <span class="eyebrow">Open source</span>
+    <h2>Read it, verify it, improve it</h2>
+    <p class="lede">
+      MIT license. A tool that looks at every page you open must be checkable by anyone: the code is on GitHub, reports and PRs are welcome. <a href="https://github.com/savez/nonAbbocco/blob/main/CONTRIBUTING.md">How to contribute</a> (in Italian).
+    </p>
+    <p class="author">
+      <img src="../assets/progetti/savez.jpg" alt="" width="40" height="40" loading="lazy">
+      <span>Written and maintained by <a href="https://github.com/savez">@savez</a>, author and main contributor.</span>
+    </p>
+    <ul class="stack">
+      <li>Manifest V3</li><li>Chrome e Firefox</li><li>JavaScript with no dependencies</li><li>Public Suffix List</li><li>Google Safe Browsing</li><li>node --test</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ─── Substack: l'unico indirizzo della pagina che è davvero quello che dice -->
+<section class="band" id="substack">
+  <div class="wrap">
+    <div class="letter">
+      <div class="letter__copy">
+        <span class="eyebrow">@savez's newsletter · on Substack</span>
+        <h2>How these projects come to life, told by the person who writes them.</h2>
+        <p class="lede">
+          On SMZstudio I write about what I build and what I learn along the way: cloud, AI and code, no frills. It has only just started: subscribe and the first issue lands straight in your inbox. (The newsletter is in Italian.)
+        </p>
+        <a class="btn btn--solid" href="https://smzstudio.substack.com/subscribe" rel="noopener"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg> Subscribe for free</a>
+      </div>
+      <a class="letter__addr" href="https://smzstudio.substack.com" rel="noopener" aria-label="Open smzstudio.substack.com">
+        <span class="letter__url"><b>smzstudio</b><span>.substack.com</span></span>
+        <span class="letter__verdict"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> It's the real site</span>
+        <span class="letter__note">registrable domain: substack.com · no tricks</span>
+      </a>
+    </div>
+  </div>
+</section>
+
+<!-- ─── Sostegno ─────────────────────────────────────────────────────────── -->
+<section class="band" id="sostieni">
+  <div class="wrap">
+    <div class="support">
+      <div class="support__in">
+        <div>
+          <span class="eyebrow">An independent project by @savez</span>
+          <h3>NonAbbocco is free and will stay free</h3>
+          <p>
+            No telemetry to resell, no paid version, no investors to pay back. If it saved you some trouble, buy me a coffee.
+          </p>
+        </div>
+        <a class="btn btn--coffee" href="https://buymeacoffee.com/goeokwihgz" rel="noopener"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4Z"/><path d="M6 1v3M10 1v3M14 1v3"/></svg> Buy me a coffee</a>
+        <a class="btn btn--coffee" href="https://github.com/sponsors/savez" rel="noopener">Sponsor on GitHub</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot__in">
+      <div>
+        <a class="brand" href="#top" style="margin-bottom:.7rem">
+          <img src="../icons/icon-48.png" alt="">
+          <span class="brand__name">NonAbbocco</span>
+        </a>
+        <p class="foot__note">
+          Entirely local analysis. The addresses you visit do not leave the browser and are not logged anywhere. The extension makes no network calls; the AI second opinion on this page downloads a model from Hugging Face only after your consent, and the address it analyzes never leaves the browser anyway.
+        </p>
+      </div>
+      <div>
+        <h4>Project</h4>
+        <ul>
+          <li><a href="https://github.com/savez/nonAbbocco">Source code</a></li>
+          <li><a href="https://github.com/savez/nonAbbocco/blob/main/CHANGELOG.md">Changelog</a></li>
+          <li><a href="https://github.com/savez/nonAbbocco/blob/main/CONTRIBUTING.md">Contributing</a></li>
+          <li><a href="https://github.com/savez/nonAbbocco/issues">Report a false positive</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Support</h4>
+        <ul>
+          <li><a href="https://buymeacoffee.com/goeokwihgz" rel="noopener">Buy me a coffee</a></li>
+          <li><a href="https://github.com/sponsors/savez" rel="noopener">Sponsor on GitHub</a></li>
+          <li><a href="https://github.com/savez/nonAbbocco/stargazers">Star the repo</a></li>
+          <li><a href="https://github.com/savez/nonAbbocco/blob/main/SECURITY.md">Report a vulnerability</a></li>
+          <li><a href="https://github.com/savez/nonAbbocco/blob/main/LICENSE">MIT license</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="foot__sign">
+      <a class="foot__author" href="https://github.com/savez">
+        <img src="../assets/progetti/savez.jpg" alt="" width="44" height="44" loading="lazy">
+        <span><b>@savez</b><span>Author and main contributor</span></span>
+      </a>
+      <div class="foot__others">
+        <h4>Other projects by @savez</h4>
+        <ul>
+          <li>
+            <a href="https://bacco.smzstudio.it/" rel="noopener">
+              <img src="../assets/progetti/bacco.svg" alt="" width="28" height="28" loading="lazy">
+              <span><b>Bacco</b><span>The diary of the wines and beers you drink.</span></span>
+            </a>
+          </li>
+          <li>
+            <a href="https://fidality-card.smzstudio.it/" rel="noopener">
+              <img src="../assets/progetti/fidelity-card.svg" alt="" width="28" height="28" loading="lazy">
+              <span><b>Fidelity Card</b><span>Your loyalty cards, on your phone.</span></span>
+            </a>
+          </li>
+        </ul>
+      </div>
+    </div>
+    <div class="foot__legal">
+      <span>NonAbbocco v1.1.2, no telemetry, no analytics</span>
+      <span>Made by <a href="https://github.com/savez">@savez</a>, released under the MIT license</span>
+    </div>
+  </div>
+</footer>
+
+<script type="module">
+import { evaluateUrlAndPage, CATEGORIES } from '../src/scoring.js';
+import { RANK_LABELS, RANK_SUBTITLES, CATEGORY_LABELS, RULE_MESSAGES } from '../landing/i18n/messages.en.js';
+
+const STR = {"titles":{"legit":"Sign in to your PayPal account","typo":"Sign in to PayPal — verification required","sub":"PayPal — confirm your details","pages":"Members area"},"defaultTitle":"Sign in","sendTo":"submits to ","sendJs":"submits via JavaScript (no action)","noAnomaly":"No anomalies detected.","bypassed":"block ignored by the user","blockActive":"interstitial active — level {r} ≥ threshold {t}","pillActive":"discreet notice — level {r} < threshold {t}","relation":{"concorde":"Engine and AI agree.","ia-piu-severa":"Engine and AI disagree: the AI is stricter. The engine's verdict stands.","ia-meno-severa":"Engine and AI disagree: the AI is more lenient. The engine's verdict stands."},"analyzing":"Analyzing…","preparing":"Preparing the model…","cancelled":"Download cancelled.","loadFail":"I can't load the model: {detail}.","unknownError":"unknown error","status":{"error":"The model did not respond.","invalid":"The model's answer is not valid: I am ignoring it."},"pctText":"The AI estimates a {pct}% probability of phishing. It is an estimate, not a verdict.","category":"Page type: {cat}","engineSays":"The engine says “{label}” ({rank}/5). {relation}","consentCached":"The model is already in your browser: I am not downloading anything.","consent":"To give you a second opinion I download a model of about {mb} MB from Hugging Face into your browser. On a mobile network it uses data. Hugging Face sees your IP address, not the address you are analyzing: the analysis happens entirely here, in the browser. The model stays in the browser cache until you clear the site data.","accept":"Download and analyze","acceptCached":"Analyze","categories":{"banca":"bank","pagamenti":"payments","e-commerce":"e-commerce","social":"social network","posta":"email","pubblica-amministrazione":"public administration","spedizioni":"shipping","altro":"other"}};
+const fmt = (s, o) => Object.keys(o).reduce((acc, k) => acc.split('{' + k + '}').join(o[k]), s);
+// Il testo dei messaggi: l'italiano arriva già reso dal motore, l'inglese si
+// rende qui dallo stesso id e dagli stessi parametri.
+const say = (f) => {
+  try { return RULE_MESSAGES[f.id](f.params); } catch { return f.message; }
+};
+
+window.__ENGINE_OK__ = true;
+
+const $ = (id) => document.getElementById(id);
+let bypassed = false;
+
+const SCENARIOS = {
+  legit: { url: 'https://www.paypal.com/it/signin', title: STR.titles.legit, action: '', pwd: true, urgency: false },
+  typo:  { url: 'https://paypal-secure.xyz/it/login', title: STR.titles.typo, action: '', pwd: true, urgency: true },
+  sub:   { url: 'https://paypal.com.verifica-account.xyz/login', title: STR.titles.sub, action: 'https://raccolta-dati.xyz/post.php', pwd: true, urgency: true },
+  pages: { url: 'https://accesso-clienti-2026.pages.dev/signin', title: STR.titles.pages, action: '', pwd: true, urgency: false }
+};
+
+function applyPreset(key) {
+  const p = SCENARIOS[key];
+  if (!p) return;
+  bypassed = false;
+  $('sim-url').value = p.url;
+  $('sim-title').value = p.title;
+  $('sim-action').value = p.action;
+  $('sim-pwd').checked = p.pwd;
+  $('sim-urgency').checked = p.urgency;
+  for (const b of document.querySelectorAll('.preset')) {
+    b.setAttribute('aria-pressed', String(b.dataset.preset === key));
+  }
+  run();
+}
+
+function run() {
+  const url = $('sim-url').value.trim();
+  const title = $('sim-title').value.trim();
+  const action = $('sim-action').value.trim();
+  const pwd = $('sim-pwd').checked;
+  const urgency = $('sim-urgency').checked;
+  const threshold = Number.parseInt($('sim-threshold').value, 10) || 5;
+
+  $('mock-url').textContent = url || '—';
+  $('fake-title').textContent = title || STR.defaultTitle;
+  $('fake-urgent').classList.toggle('is-hidden', !urgency);
+  $('fake-action').textContent = action ? STR.sendTo + action : STR.sendJs;
+
+  const v = evaluateUrlAndPage(url, {
+    hasPassword: pwd,
+    formAction: action || null,
+    title,
+    // Input del motore, non testo mostrato: le regole di urgenza leggono l'italiano, in ogni lingua della pagina.
+    visibleText: urgency ? 'Verifica necessaria entro 24 ore o il conto sarà sospeso' : ''
+  });
+
+  // Il secondo parere IA (landing/ai) parte dallo stesso input e dallo stesso
+  // rank: glieli passiamo, non glieli facciamo ricalcolare.
+  const detail = { rank: v.rank, input: { url, title, formAction: action || undefined, hasPassword: pwd, urgency } };
+  window.__SIM_LAST__ = detail;
+  document.dispatchEvent(new CustomEvent('sim:run', { detail }));
+
+  const tone = ['r1', 'r1', 'r2', 'r3', 'r4', 'r5'][v.rank];
+  const chip = $('rank-chip');
+  chip.textContent = v.rank + '/5';
+  chip.className = 'rankchip ' + tone;
+  chip.style.color = 'var(--' + (v.rank >= 5 ? 'flag' : v.rank === 4 ? 'warn' : v.rank === 3 ? 'notice' : 'clear') + ')';
+
+  $('block-tag').textContent = RANK_LABELS[v.rank] + ' · ' + v.rank + '/5';
+  $('block-sub').textContent = RANK_SUBTITLES[v.rank];
+
+  // I livelli per categoria: sostituiscono il punteggio su 100, che non
+  // spiegava nulla. Ogni riga è una domanda che l'utente capisce.
+  const levels = $('levels');
+  levels.textContent = '';
+  for (const c of CATEGORIES) {
+    const lvl = v.categories[c];
+    const suppressed = v.suppressed.includes(c);
+    const row = document.createElement('div');
+    row.className = 'level' + (suppressed ? ' is-suppressed' : '');
+    const name = document.createElement('span');
+    name.className = 'level__name';
+    name.textContent = CATEGORY_LABELS[c];
+    const pips = document.createElement('span');
+    pips.className = 'level__pips';
+    for (let i = 1; i <= 3; i++) {
+      const pip = document.createElement('i');
+      if (i <= lvl) pip.className = lvl >= 2 ? 'hot' : 'on';
+      pips.appendChild(pip);
+    }
+    row.append(name, pips);
+    levels.appendChild(row);
+  }
+
+  const reasons = $('reasons');
+  reasons.textContent = '';
+  const fired = v.fired.filter((f) => f.kind !== 'suppress');
+  if (!fired.length) {
+    const li = document.createElement('li');
+    li.style.listStyle = 'none';
+    li.style.marginLeft = '-1.1rem';
+    li.style.color = 'var(--muted)';
+    li.textContent = STR.noAnomaly;
+    reasons.appendChild(li);
+  }
+  for (const f of fired) {
+    const li = document.createElement('li');
+    li.textContent = say(f);
+    reasons.appendChild(li);
+  }
+
+  // Le esenzioni spiegano perché qualcosa NON è stato segnalato, che è
+  // informazione utile quanto il contrario.
+  const exempt = $('exempt');
+  exempt.textContent = '';
+  const exemptions = v.fired.filter((f) => f.kind === 'suppress');
+  exempt.classList.toggle('is-hidden', !exemptions.length);
+  for (const f of exemptions) {
+    const d = document.createElement('div');
+    d.textContent = '✓ ' + say(f);
+    exempt.appendChild(d);
+  }
+
+  $('diag-levels').textContent = CATEGORIES.map((c) => c.slice(0, 2) + v.categories[c]).join(' ');
+
+  const block = $('block');
+  const pill = $('pill');
+  const bypassBar = $('bypass');
+  bypassBar.classList.toggle('is-hidden', !bypassed);
+
+  if (v.rank >= threshold) {
+    pill.classList.add('is-hidden');
+    block.classList.toggle('is-hidden', bypassed);
+    $('diag-state').textContent = bypassed
+      ? STR.bypassed
+      : fmt(STR.blockActive, { r: v.rank, t: threshold });
+  } else {
+    block.classList.add('is-hidden');
+    if (v.rank >= 2) {
+      pill.classList.remove('is-hidden');
+      $('pill-level').textContent = RANK_LABELS[v.rank] + ' (' + v.rank + '/5)';
+      $('diag-state').textContent = fmt(STR.pillActive, { r: v.rank, t: threshold });
+    } else {
+      pill.classList.add('is-hidden');
+      $('diag-state').textContent = RANK_LABELS[1].toLowerCase();
+    }
+  }
+}
+
+for (const b of document.querySelectorAll('.preset')) {
+  b.addEventListener('click', () => applyPreset(b.dataset.preset));
+}
+for (const id of ['sim-url', 'sim-title', 'sim-action']) $(id).addEventListener('input', run);
+for (const id of ['sim-pwd', 'sim-urgency', 'sim-threshold']) $(id).addEventListener('change', run);
+$('pill-details').addEventListener('click', () => $('block').classList.remove('is-hidden'));
+$('go-safe').addEventListener('click', () => applyPreset('legit'));
+$('go-anyway').addEventListener('click', () => { bypassed = true; run(); });
+$('bypass-undo').addEventListener('click', () => { bypassed = false; run(); });
+
+document.querySelector('.preset[data-preset="typo"]')?.setAttribute('aria-pressed', 'true');
+run();
+</script>
+
+<script type="module">
+// Il secondo parere IA. Niente rete finché il visitatore non accetta: questo
+// script importa solo moduli locali, e runner.js (che scarica) solo con WebGPU.
+import { isWebGpuAvailable } from '../landing/ai/support.js';
+import { analyzeUrl } from '../landing/ai/controller.js';
+import { displayCategory } from '../landing/ai/schema.js';
+import { RANK_LABELS, AI_CATEGORIES } from '../landing/i18n/messages.en.js';
+
+const STR = {"titles":{"legit":"Sign in to your PayPal account","typo":"Sign in to PayPal — verification required","sub":"PayPal — confirm your details","pages":"Members area"},"defaultTitle":"Sign in","sendTo":"submits to ","sendJs":"submits via JavaScript (no action)","noAnomaly":"No anomalies detected.","bypassed":"block ignored by the user","blockActive":"interstitial active — level {r} ≥ threshold {t}","pillActive":"discreet notice — level {r} < threshold {t}","relation":{"concorde":"Engine and AI agree.","ia-piu-severa":"Engine and AI disagree: the AI is stricter. The engine's verdict stands.","ia-meno-severa":"Engine and AI disagree: the AI is more lenient. The engine's verdict stands."},"analyzing":"Analyzing…","preparing":"Preparing the model…","cancelled":"Download cancelled.","loadFail":"I can't load the model: {detail}.","unknownError":"unknown error","status":{"error":"The model did not respond.","invalid":"The model's answer is not valid: I am ignoring it."},"pctText":"The AI estimates a {pct}% probability of phishing. It is an estimate, not a verdict.","category":"Page type: {cat}","engineSays":"The engine says “{label}” ({rank}/5). {relation}","consentCached":"The model is already in your browser: I am not downloading anything.","consent":"To give you a second opinion I download a model of about {mb} MB from Hugging Face into your browser. On a mobile network it uses data. Hugging Face sees your IP address, not the address you are analyzing: the analysis happens entirely here, in the browser. The model stays in the browser cache until you clear the site data.","accept":"Download and analyze","acceptCached":"Analyze","categories":{"banca":"bank","pagamenti":"payments","e-commerce":"e-commerce","social":"social network","posta":"email","pubblica-amministrazione":"public administration","spedizioni":"shipping","altro":"other"}};
+const fmt = (s, o) => Object.keys(o).reduce((acc, k) => acc.split('{' + k + '}').join(o[k]), s);
+
+const $ = (id) => document.getElementById(id);
+const show = (id, on) => $(id).classList.toggle("is-hidden", !on);
+const PHASES = ["ai-start", "ai-consent", "ai-progress", "ai-result", "ai-error"];
+const phase = (name) => { for (const id of PHASES) show(id, id === "ai-" + name); };
+
+const MODEL_MB = 249;
+const RELATION = STR.relation;
+
+let last = window.__SIM_LAST__ || null;   // ultimo verdetto del simulatore: { rank, input }
+let runnerApi = null;                      // runner.js, importato solo con WebGPU
+let runner = null;
+let modelReady = false;
+let resultFor = null;                      // l'input a cui si riferisce il risultato mostrato
+let supported = false;
+
+document.addEventListener("sim:run", (e) => {
+  last = e.detail;
+  // Il risultato vale per l'input con cui è nato: se l'input cambia, sparisce.
+  if (resultFor !== null && resultFor !== JSON.stringify(last.input)) {
+    resultFor = null;
+    if (supported) phase("start");
+  }
+});
+
+function setProgress(p) {
+  const pct = Math.min(100, Math.round((p.loadedMB / p.totalMB) * 100));
+  $("ai-bar").value = pct;
+  $("ai-progress-text").textContent = Math.round(p.loadedMB) + " / " + p.totalMB + " MB";
+}
+
+function fail(message) {
+  $("ai-error-text").textContent = message;
+  phase("error");
+}
+
+async function analyze() {
+  phase("progress");
+  $("ai-bar").removeAttribute("value");
+  $("ai-progress-text").textContent = STR.analyzing;
+  show("ai-cancel", false);
+
+  const snapshot = last;
+  const out = await analyzeUrl(snapshot.input, snapshot.rank, runner);
+  if (out.status !== "ok") return fail(STR.status ? STR.status[out.status] : out.message);
+
+  const pct = Math.round(out.ai.phishing * 100);
+  $("ai-pct").textContent = pct + "%";
+  $("ai-pct-text").textContent = fmt(STR.pctText, { pct });
+  const cat = displayCategory(out.ai);
+  show("ai-cat", cat !== null);
+  if (cat !== null) $("ai-cat-text").textContent = fmt(STR.category, { cat: STR.categories ? (STR.categories[cat] || cat) : cat });
+  $("ai-compare").textContent = fmt(STR.engineSays, { label: RANK_LABELS[snapshot.rank], rank: snapshot.rank, relation: RELATION[out.relation] });
+  resultFor = JSON.stringify(snapshot.input);
+  phase("result");
+}
+
+async function start() {
+  if (!last) return;
+  if (modelReady) return analyze();
+
+  phase("progress");
+  show("ai-cancel", true);
+  $("ai-bar").value = 0;
+  $("ai-progress-text").textContent = STR.preparing;
+  if (runner) runner.dispose();
+  runner = runnerApi.createRunner({ onProgress: setProgress });
+  try {
+    await runner.load();
+    modelReady = true;
+  } catch (e) {
+    if (e && e.name === "AbortError") return fail(STR.cancelled);
+    return fail(fmt(STR.loadFail, { detail: e && e.message ? e.message : STR.unknownError }));
+  }
+  return analyze();
+}
+
+$("ai-run").addEventListener("click", async () => {
+  if (!last) return;
+  if (modelReady) return analyze();
+  const cached = await runnerApi.isModelCached();
+  $("ai-consent-text").textContent = cached ? STR.consentCached : fmt(STR.consent, { mb: MODEL_MB });
+  $("ai-accept").textContent = cached ? STR.acceptCached : STR.accept;
+  phase("consent");
+});
+$("ai-decline").addEventListener("click", () => phase("start"));
+$("ai-accept").addEventListener("click", start);
+$("ai-retry").addEventListener("click", start);
+$("ai-cancel").addEventListener("click", () => { if (runner) runner.cancel(); });
+
+try {
+  supported = await isWebGpuAvailable();
+  if (supported) {
+    runnerApi = await import("../landing/ai/runner.js");
+    phase("start");
+  } else {
+    for (const id of PHASES) show(id, false);
+    show("ai-unsupported", true);
+  }
+} catch (e) {
+  // Moduli non caricabili (per esempio da file://): senza motore non c'è nemmeno questo.
+  $("ai").classList.add("is-hidden");
+}
+</script>
+
+<script>
+// La rivelazione dell'hero: prima quello che leggi, poi quello che è.
+// Se l'utente ha chiesto meno animazioni, mostra subito lo stato finale.
+(function () {
+  var el = document.getElementById('anatomy');
+  if (!el) return;
+  var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (still) { el.classList.add('is-revealed'); return; }
+  setTimeout(function () { el.classList.add('is-revealed'); }, 700);
+})();
+
+// Se il modulo non si carica — tipicamente perché la pagina è aperta con
+// file:// — dillo, invece di mostrare un simulatore inerte.
+window.addEventListener('load', function () {
+  if (!window.__ENGINE_OK__) document.getElementById('engine-warning').classList.remove('is-hidden');
+});
+</script>
+</body>
+</html>
