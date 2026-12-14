@@ -1,4 +1,8 @@
 <p align="center">
+  <b>Italiano</b> · <a href="README.en.md">English</a>
+</p>
+
+<p align="center">
   <img src="assets/banner.svg" alt="NonAbbocco — non abboccare all'esca del phishing. Estensione Chrome e Firefox con ranking di rischio 1-5." width="100%">
 </p>
 
