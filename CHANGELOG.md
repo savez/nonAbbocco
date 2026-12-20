@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.1.3](https://github.com/savez/nonAbbocco/compare/v1.1.2...v1.1.3) (2026-12-14)
+
+
+### Documentazione
+
+* README in inglese con selettore di lingua ([#20](https://github.com/savez/nonAbbocco/issues/20)) ([9ea2526](https://github.com/savez/nonAbbocco/commit/9ea2526d6c0418c1fd0e42d5c31b6dd07f6779c7))
+* **readme:** aggiunge i pulsanti Sponsor e Offrimi una birra ([#16](https://github.com/savez/nonAbbocco/issues/16)) ([6720aa4](https://github.com/savez/nonAbbocco/commit/6720aa492e2b49cd10a5da14f658cbc12265c9f6))
+
 ## [1.1.2](https://github.com/savez/nonAbbocco/compare/v1.1.1...v1.1.2) (2026-09-11)
 
 
